@@ -20,6 +20,8 @@ struct RootView: View {
                 SignInCard()
             case .needsClient:
                 ClientSetupCard()
+            case .unavailable:
+                UnavailableCard()
             case .noDevice:
                 StatusCard(symbol: "questionmark.circle", title: "No air conditioner found in this SmartThings location")
             }
@@ -48,6 +50,45 @@ private struct StatusCard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
         .padding(.horizontal, 24)
+    }
+}
+
+private struct UnavailableCard: View {
+    @Environment(ACStore.self) private var store
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: store.needsPlan ? "creditcard.trianglebadge.exclamationmark" : "exclamationmark.triangle")
+                .font(.system(size: 34, weight: .light))
+                .foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                (store.needsPlan ? Text("SmartThings API plan required") : Text("Can't reach your air conditioner"))
+                    .font(.title3.weight(.semibold))
+                if let error = store.errorMessage {
+                    Text(error)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .multilineTextAlignment(.center)
+            Button("Try Again") { Task { await store.bootstrap() } }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+            if store.needsPlan {
+                Link("Open SmartThings Developer Console", destination: URL(string: "https://developer.smartthings.com/console")!)
+                    .font(.callout)
+            }
+            HStack(spacing: 20) {
+                Button("Sign Out") { Task { await store.signOut() } }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                QuitButton()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(28)
     }
 }
 

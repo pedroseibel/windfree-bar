@@ -30,7 +30,8 @@ enum APIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .rateLimited: String(localized: "SmartThings is rate limiting requests. Retrying shortly.")
-        case .http(402, _), .http(403, _): String(localized: "SmartThings refused the request. Your account may need an API plan.")
+        case .http(402, _): String(localized: "SmartThings now requires a paid API plan, and the account that owns your OAuth app doesn't have an active one.")
+        case .http(403, _): String(localized: "SmartThings refused the request. Your account may need an API plan.")
         case .http(let status, let body): String(localized: "SmartThings returned \(status): \(String(body.prefix(160)))")
         }
     }

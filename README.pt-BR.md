@@ -101,9 +101,14 @@ Cada comando atualiza a interface na hora e fica como edição pendente até o a
 novo valor (ou passarem 12 s), então aparelhos que demoram a responder não fazem os controles
 voltarem. Os comandos saem um de cada vez, em ordem, e o estado é lido de novo 2 s e 6 s depois.
 
-O SmartThings permite 12 leituras de estado e 12 comandos por aparelho por minuto. O SmartThings
-também anunciou limites de uso da API e um plano pago a partir de outubro de 2026; se as
-requisições começarem a falhar com 402/403, essa é a causa provável.
+O SmartThings permite 12 leituras de estado e 12 comandos por aparelho por minuto.
+
+Desde 15 de dezembro de 2026, o SmartThings exige um
+[plano pago da API](https://blog.smartthings.com/smartthings-updates/smartthings-api-additional-details-for-developers-and-business-partners/)
+para apps OAuth como o que este app usa para entrar, e responde 402 sem ele. O Developer Plan
+individual só é vendido em alguns países; confira no
+[Developer Console](https://developer.smartthings.com/console) antes de configurar. Ao receber um
+402, o app avisa e para de consultar até você clicar em **Tentar Novamente**.
 
 ## Privacidade e segurança
 

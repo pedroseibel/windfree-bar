@@ -79,7 +79,14 @@
 "Save" = "Salvar";
 "Quit" = "Encerrar";
 
+/* Unavailable */
+"SmartThings API plan required" = "Plano da API do SmartThings necessário";
+"Can't reach your air conditioner" = "Não foi possível acessar o ar-condicionado";
+"Try Again" = "Tentar Novamente";
+"Open SmartThings Developer Console" = "Abrir o SmartThings Developer Console";
+
 /* Errors */
+"SmartThings now requires a paid API plan, and the account that owns your OAuth app doesn't have an active one." = "O SmartThings agora exige um plano pago da API, e a conta dona do seu app OAuth não tem um plano ativo.";
 "No SmartThings OAuth client is configured." = "Nenhum cliente OAuth do SmartThings configurado.";
 "Sign in to SmartThings to continue." = "Entre no SmartThings para continuar.";
 "Sign-in was cancelled." = "O login foi cancelado.";

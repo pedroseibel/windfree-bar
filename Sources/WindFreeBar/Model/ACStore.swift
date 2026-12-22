@@ -11,6 +11,8 @@ final class ACStore {
         case signingIn
         case loading
         case noDevice
+        /// Nothing to show yet, or SmartThings wants a paid plan; `errorMessage` says which.
+        case unavailable
         case ready
     }
 
@@ -21,6 +23,9 @@ final class ACStore {
     private(set) var lastUpdated: Date?
     private(set) var isOnline = true
     var errorMessage: String?
+    /// SmartThings answered 402. Its docs ask apps not to retry those in a loop, so polling stops
+    /// until the user tries again.
+    private(set) var needsPlan = false
 
     /// Polls faster while the panel is on screen.
     var isPanelVisible = false {
@@ -39,6 +44,7 @@ final class ACStore {
     @ObservationIgnored private var setpointTask: Task<Void, Never>?
     @ObservationIgnored private var commandChain: Task<Void, Never>?
     @ObservationIgnored private var refreshing = false
+    @ObservationIgnored private var loadingDevices = false
     @ObservationIgnored private var lastHealthCheck = Date.distantPast
     @ObservationIgnored private var rateLimitedUntil = Date.distantPast
     @ObservationIgnored private var systemAsleep = false
@@ -64,6 +70,8 @@ final class ACStore {
         guard CredentialStore.loadClient() != nil else { phase = .needsClient; return }
         guard await tokens.isSignedIn else { phase = .signedOut; return }
         phase = .loading
+        errorMessage = nil
+        needsPlan = false
         await loadDevices()
         startPolling(refreshNow: false)
     }
@@ -92,6 +100,8 @@ final class ACStore {
         devices = []
         deviceId = nil
         state = ACState()
+        errorMessage = nil
+        needsPlan = false
         phase = .signedOut
     }
 
@@ -112,8 +122,12 @@ final class ACStore {
     }
 
     private func loadDevices() async {
+        guard !loadingDevices else { return }
+        loadingDevices = true
+        defer { loadingDevices = false }
         do {
             devices = try await api.airConditioners()
+            rateLimitedUntil = .distantPast
             let saved = CredentialStore.loadPrefs().deviceId
             deviceId = devices.first { $0.deviceId == saved }?.deviceId ?? devices.first?.deviceId
             if deviceId == nil { phase = .noDevice; return }
@@ -125,17 +139,18 @@ final class ACStore {
 
     // MARK: Polling
 
-    /// 15 s with the panel open, 2 min in the background, 5 min when the unit is off, twice as
-    /// long in Low Power Mode, and nothing while the Mac sleeps or is locked.
+    /// 15 s with the panel open, 2 min in the background, 5 min when the unit is off, 1 min while
+    /// it can't be reached, twice as long in Low Power Mode, and nothing while the Mac sleeps or
+    /// is locked.
     private var pollInterval: TimeInterval {
-        var interval: TimeInterval = isPanelVisible ? 15 : (state.isOn ? 120 : 300)
+        var interval: TimeInterval = isPanelVisible ? 15 : (phase == .unavailable ? 60 : (state.isOn ? 120 : 300))
         if ProcessInfo.processInfo.isLowPowerModeEnabled { interval *= 2 }
         return interval
     }
 
     private func startPolling(refreshNow: Bool) {
         pollTask?.cancel()
-        guard !systemAsleep, phase == .ready || phase == .loading else { return }
+        guard !systemAsleep, canRefresh else { return }
         pollTask = Task { [weak self] in
             if refreshNow { await self?.refresh() }
             while !Task.isCancelled {
@@ -147,8 +162,18 @@ final class ACStore {
         }
     }
 
+    private var canRefresh: Bool {
+        !needsPlan && (phase == .ready || phase == .loading || phase == .unavailable)
+    }
+
     func refresh() async {
-        guard let deviceId, phase == .ready || phase == .loading, !refreshing, Date() > rateLimitedUntil else { return }
+        guard canRefresh, Date() > rateLimitedUntil else { return }
+        guard let deviceId else {
+            // The device list never loaded. Its own task, so closing the panel doesn't cancel it.
+            await Task { await loadDevices() }.value
+            return
+        }
+        guard !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
         do {
@@ -177,7 +202,13 @@ final class ACStore {
         if case APIError.rateLimited(let until) = error { rateLimitedUntil = until }
         if (error as? URLError)?.code == .cancelled { return }
         errorMessage = error.localizedDescription
-        if phase == .loading, !devices.isEmpty { phase = .ready }
+        if case APIError.http(402, _) = error {
+            needsPlan = true
+            pollTask?.cancel()
+            phase = .unavailable
+        } else if phase == .loading {
+            phase = .unavailable
+        }
     }
 
     private func observeSystem() {

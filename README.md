@@ -97,9 +97,14 @@ Each command updates the UI immediately and is kept as a pending edit until the 
 the new value (or 12 s pass), so slow-to-report units don't make controls jump back. Commands go
 out one at a time, in order, and the status is re-read 2 s and 6 s later.
 
-SmartThings allows 12 status reads and 12 commands per device per minute. SmartThings also
-announced API usage limits and a paid plan from October 2026; if requests start failing with
-402/403, that's the likely cause.
+SmartThings allows 12 status reads and 12 commands per device per minute.
+
+Since December 15, 2026, SmartThings requires a
+[paid API plan](https://blog.smartthings.com/smartthings-updates/smartthings-api-additional-details-for-developers-and-business-partners/)
+for OAuth apps like the one this app signs in with, and answers 402 without one. The individual
+Developer Plan is only sold in some countries; check the
+[Developer Console](https://developer.smartthings.com/console) before setting up. On a 402 the app
+says so and stops polling until you click **Try Again**.
 
 ## Privacy and security
 
